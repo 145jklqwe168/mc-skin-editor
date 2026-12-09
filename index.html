@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#12151b">
+<title>我的世界皮肤编辑器</title>
+<style>
+:root{
+  --bg:#12151b; --bg2:#1a1f28; --panel:#1f2530; --line:#2c3441;
+  --text:#e9eef6; --dim:#8b97a8; --accent:#5cd97a; --accent-d:#2f9e4f;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button{font-family:inherit;font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;padding:0;cursor:pointer;transition:.15s;-webkit-appearance:none;appearance:none}
+button:active{transform:scale(.96)}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+@media (min-width: 620px){
+  body{display:flex;justify-content:center;background:#0a0d12}
+  .app{width:520px;flex:0 0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line);
+    box-shadow:0 0 70px rgba(0,0,0,.65)}
+  .modal-card{max-width:340px}
+}
+
+/* 顶栏 */
+header{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 12px;
+  border-bottom:1px solid var(--line);background:linear-gradient(180deg,#1b212b,#161b23)}
+.brand{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;letter-spacing:.3px;min-width:0}
+.logo{width:20px;height:20px;border-radius:5px;background:linear-gradient(135deg,var(--accent),var(--accent-d));
+  display:grid;place-items:center;font-size:11px;color:#0b1210;font-weight:800;flex:0 0 auto}
+.hdr-actions{margin-left:auto;display:flex;gap:6px;flex:0 0 auto}
+.btn{height:32px;padding:0 12px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.btn.ghost{background:#242c38;border-color:#333d4d}
+.btn.primary{background:linear-gradient(180deg,#63e081,#3fb862);border-color:#3fb862;color:#08150c;font-weight:700}
+
+/* 顶部区：左面板 + 右上预览 */
+.top{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) 152px;gap:10px;padding:10px 12px 8px}
+.panel{min-width:0;display:flex;flex-direction:column;gap:7px}
+.field-label{font-size:10.5px;color:var(--dim);letter-spacing:.5px;margin-bottom:4px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.seg button{height:26px;font-size:11px;background:#232a35;border-color:#2f3846;border-radius:7px;color:var(--dim)}
+.seg button.on{background:#2f5f3f;border-color:var(--accent-d);color:#d8ffe4;font-weight:600}
+#modelSeg{grid-template-columns:repeat(2,1fr);margin-bottom:12px}
+#modelSeg button{height:32px;font-size:12px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.chips button{height:27px;font-size:11px;background:#232a35;border-color:#2f3846;border-radius:7px;color:#b8c4d4}
+.chips button.on{background:#2f5f3f;border-color:var(--accent-d);color:#d8ffe4;font-weight:600}
+.switch{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim);padding-top:2px}
+.switch input{width:15px;height:15px;accent-color:var(--accent)}
+.switch.dis{opacity:.35;pointer-events:none}
+.preview{display:flex;flex-direction:column;background:radial-gradient(circle at 50% 35%,#26303d,#161b23 70%);
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative}
+.stage{position:relative;flex:1 1 auto;min-height:96px;overflow:hidden;perspective:620px;perspective-origin:50% 48%;cursor:grab;touch-action:none}
+.world{position:absolute;left:0;right:0;top:0;bottom:0;transform-style:preserve-3d;transform:rotateX(-14deg) rotateY(-24deg)}
+.part{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
+.face{position:absolute;left:0;top:0;background-image:var(--tex,none);background-repeat:no-repeat;
+  image-rendering:pixelated;backface-visibility:visible}
+.pv-hint{flex:0 0 auto;text-align:center;font-size:9.5px;color:#6f7c8e;padding:3px 0 5px;letter-spacing:.3px}
+.stage .expand{position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:6px;font-size:12px;
+  background:rgba(28,36,46,.85);border:1px solid #3a4553;color:#b8c4d4;display:grid;place-items:center;z-index:4;padding:0;line-height:1}
+.viewbar{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:4px 5px 6px}
+.viewbar button{height:21px;font-size:10px;border-radius:6px;background:#232c37;border:1px solid #303b4a;color:#9fb0c6}
+.viewbar button.on{background:#2f5f3f;border-color:var(--accent-d);color:#d8ffe4;font-weight:600}
+.world{transition:none}
+.world.anim{transition:transform .4s cubic-bezier(.25,.9,.3,1)}
+.bigpreview{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(8,11,16,.96);z-index:70;display:flex;flex-direction:column;
+  padding:16px 14px 14px}
+.bigpreview[hidden]{display:none}
+.bigstage{flex:1;position:relative;overflow:hidden;perspective:900px;perspective-origin:50% 48%;touch-action:none;cursor:grab}
+.bigbar{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:14px 0 10px}
+.bigbar button{height:34px;font-size:12px;border-radius:9px;background:#232c37;border:1px solid #303b4a;color:#9fb0c6}
+.bigbar button.on{background:#2f5f3f;border-color:var(--accent-d);color:#d8ffe4;font-weight:600}
+
+/* 编辑区 */
+.editor{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:2px 12px 0}
+.editor-head{flex:0 0 auto;display:flex;align-items:center;gap:8px;font-size:11.5px;color:#9fb0c6;padding:2px 2px 6px}
+.zoom{margin-left:auto;color:#66748a;font-size:10.5px}
+.canvas-wrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#faceCanvas{border-radius:8px;box-shadow:0 0 0 1px #38424f,0 6px 20px rgba(0,0,0,.45);touch-action:none;display:block}
+
+/* 工具条 */
+.tools{flex:0 0 auto;padding:8px 12px 10px;border-top:1px solid var(--line);background:var(--bg2)}
+.tool-row{display:flex;align-items:center;gap:5px;margin-bottom:7px}
+.tool,.hist{width:38px;height:36px;font-size:13px;font-weight:600;background:#242c38;border-color:#333d4d;border-radius:9px;color:#b8c4d4}
+.tool.on{background:#2f5f3f;border-color:var(--accent-d);color:#dcffe6}
+.hist:disabled{opacity:.35}
+.sep{width:1px;height:22px;background:var(--line);margin:0 3px}
+input[type=color]{-webkit-appearance:none;appearance:none;width:38px;height:36px;padding:0;border:2px solid #333d4d;
+  border-radius:9px;background:none;overflow:hidden;cursor:pointer;margin-left:auto;flex:0 0 auto}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0;border:none}
+input[type=color]::-webkit-color-swatch{border:none}
+.palette{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.palette::-webkit-scrollbar{display:none}
+.sw{flex:0 0 auto;width:26px;height:26px;border-radius:7px;border:2px solid rgba(255,255,255,.14);cursor:pointer}
+.sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent-d)}
+
+/* 弹窗 */
+.modal{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(6,9,13,.78);display:flex;align-items:flex-start;justify-content:center;
+  padding:20px;z-index:50;backdrop-filter:blur(3px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.modal[hidden]{display:none}
+.modal-card{background:#1c222c;border:1px solid #333d4d;border-radius:16px;padding:16px;max-width:320px;width:100%;
+  box-shadow:0 20px 50px rgba(0,0,0,.6);margin:auto}
+.modal-card h3{margin:0 0 12px;font-size:15px}
+.nameinput{width:100%;height:40px;border-radius:10px;border:1px solid #333d4d;background:#151a22;color:var(--text);
+  font-size:16px;padding:0 12px;outline:none;-webkit-user-select:text;user-select:text;font-family:inherit}
+.nameinput:focus{border-color:var(--accent-d);background:#182019}
+.nameinput::placeholder{color:#5d6a7c}
+#exportImg{width:100%;max-width:168px;display:block;margin:0 auto 12px;image-rendering:pixelated;
+  border-radius:8px;background:#0c1016;padding:6px;border:1px solid #2c3441}
+.tip{font-size:11.5px;color:#9fb0c6;line-height:1.75;margin:0 0 14px}
+.tip b{color:#d6e2f0}
+.modal-actions{display:flex;gap:8px}
+.modal-actions .btn{flex:1;height:38px}
+.modal-actions-col{display:flex;flex-direction:column;gap:7px}
+.modal-actions-col .btn{width:100%;height:42px;font-size:13.5px}
+.modal-actions-col .btn.ghost{height:36px;font-size:12.5px}
+.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,10px);background:rgba(40,52,44,.96);
+  border:1px solid #3d6b4c;color:#d8ffe4;font-size:12px;padding:8px 16px;border-radius:20px;opacity:0;
+  pointer-events:none;transition:.25s;z-index:60}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><span class="logo">MC</span>皮肤编辑器</div>
+    <div class="hdr-actions">
+      <button class="btn ghost" id="btnImport">导入</button>
+      <button class="btn ghost" id="btnNew">新建</button>
+      <button class="btn primary" id="btnExport">导出</button>
+    </div>
+  </header>
+
+  <section class="top">
+    <div class="panel">
+      <div>
+        <div class="field-label">皮肤尺寸</div>
+        <div class="seg" id="sizeSeg">
+          <button data-size="64x64" class="on">64×64</button>
+          <button data-size="128x128">128×128</button>
+          <button data-size="64x32">64×32</button>
+        </div>
+      </div>
+      <div>
+        <div class="field-label">部位</div>
+        <div class="chips" id="partChips"></div>
+      </div>
+      <div>
+        <div class="field-label">面</div>
+        <div class="chips" id="faceChips"></div>
+      </div>
+      <label class="switch" id="overlayWrap">
+        <input type="checkbox" id="overlayChk"><span>第二层（帽子/外套）</span>
+      </label>
+    </div>
+    <div class="preview">
+      <div class="stage" id="stage">
+        <div class="world" id="world"></div>
+        <button class="expand" id="btnExpand" title="放大预览">⤢</button>
+      </div>
+      <div class="viewbar" id="viewBar"></div>
+    </div>
+  </section>
+
+  <section class="editor">
+    <div class="editor-head">
+      <span id="regionLabel">头部 · 前</span>
+      <span class="zoom" id="zoomLabel"></span>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap"><canvas id="faceCanvas"></canvas></div>
+  </section>
+
+  <section class="tools">
+    <div class="tool-row">
+      <button class="tool on" data-tool="pencil" title="画笔">笔</button>
+      <button class="tool" data-tool="eraser" title="橡皮">擦</button>
+      <button class="tool" data-tool="fill" title="填充">填</button>
+      <button class="tool" data-tool="picker" title="取色">吸</button>
+      <span class="sep"></span>
+      <button class="hist" id="btnUndo" title="撤销">↶</button>
+      <button class="hist" id="btnRedo" title="重做">↷</button>
+      <input type="color" id="color" value="#c98b62">
+    </div>
+    <div class="palette" id="palette"></div>
+  </section>
+</div>
+
+<div class="bigpreview" id="bigPreview" hidden>
+  <div class="bigstage" id="bigStage"><div class="world" id="bigWorld"></div></div>
+  <div class="bigbar" id="bigBar"></div>
+  <button class="btn ghost" id="btnBigClose" style="height:42px;font-size:14px">关闭</button>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card">
+    <h3>导出皮肤包</h3>
+    <img id="exportImg" alt="皮肤预览" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+    <div class="field-label" style="margin-bottom:5px">皮肤包名称</div>
+    <input class="nameinput" id="packName" type="text" maxlength="24" value="我的皮肤"
+           placeholder="给皮肤包起个名字">
+    <div class="field-label" style="margin-bottom:5px;margin-top:12px">手臂模型</div>
+    <div class="seg" id="modelSeg">
+      <button data-slim="0" class="on">经典</button>
+      <button data-slim="1">苗条</button>
+    </div>
+    <p class="tip">
+      <b>皮肤包</b>：导入后在「角色创建器 → 经典皮肤」里选到这套皮肤。<br>
+      <b>基岩材质包</b>：替换世界里默认的 Steve / Alex 外观。<br>
+      <b>Java 资源包</b>：放进 .minecraft/resourcepacks 里启用。
+    </p>
+    <div class="modal-actions-col">
+      <button class="btn primary" id="btnPack">下载皮肤包 .mcpack</button>
+      <button class="btn ghost" id="btnResPack">下载基岩材质包 .mcpack</button>
+      <button class="btn ghost" id="btnJavaPack">下载 Java 资源包 .zip</button>
+      <button class="btn ghost" id="btnPng">下载皮肤 PNG</button>
+      <button class="btn ghost" id="modalClose">关闭</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/png,image/*" style="display:none">
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ===== 结构定义（64 网格坐标） ===== */
+var PARTS = {
+  head: {name:'头部', w:8, h:8,  d:8, base:[0,0],   over:[32,0], cx:0,  cy:-12},
+  body: {name:'身体', w:8, h:12, d:4, base:[16,16], over:[16,32],cx:0,  cy:-2},
+  rArm: {name:'右臂', w:4, h:12, d:4, base:[40,16], over:[40,32],cx:-6, cy:-2},
+  lArm: {name:'左臂', w:4, h:12, d:4, base:[32,48], over:[48,48],cx:6,  cy:-2},
+  rLeg: {name:'右腿', w:4, h:12, d:4, base:[0,16],  over:[0,32], cx:-2, cy:10},
+  lLeg: {name:'左腿', w:4, h:12, d:4, base:[16,48], over:[0,48], cx:2,  cy:10}
+};
+var FACES = [
+  {k:'front', n:'前'}, {k:'back', n:'后'}, {k:'left', n:'左'},
+  {k:'right', n:'右'}, {k:'top', n:'上'}, {k:'bottom', n:'下'}
+];
+var FACE_OFF = {
+  front: function(p){ return [p.d, p.d, p.w, p.h]; },
+  back:  function(p){ return [2*p.d+p.w, p.d, p.w, p.h]; },
+  left:  function(p){ return [p.d+p.w, p.d, p.d, p.h]; },
+  right: function(p){ return [0, p.d, p.d, p.h]; },
+  top:   function(p){ return [p.d, 0, p.w, p.d]; },
+  bottom:function(p){ return [p.d+p.w, 0, p.w, p.d]; }
+};
+var PALETTE = ['#ffffff','#c9c9c9','#8a8a8a','#3a3a3a','#000000','#c98b62','#8b5a3c','#3a2a1c',
+               '#e04a4a','#f0a030','#f5e050','#5cc85c','#00a8a8','#3f6fd8','#7a4ad0','#e060b0'];
+var KEY = 'mc_skin_editor_v1';
+
+/* ===== 状态 ===== */
+var state = {part:'head', face:'front', overlay:false, tool:'pencil', color:'#c98b62', slim:false, packName:'我的皮肤'};
+var W = 64, H = 64, k = 1;
+var skin = document.createElement('canvas');
+skin.width = 64; skin.height = 64;
+var sctx = skin.getContext('2d');
+var undoStack = [], redoStack = [];
+var curRect = null, curMirror = false, cell = 20;
+var cacheW = 0, cacheH = 0, cacheDpr = 0, checkerPat = null;
+var rotX = 0, rotY = 0, dragging = false, lastPX = 0, lastPY = 0;
+var saveTimer = null, rafPending = false;
+
+/* ===== DOM ===== */
+var $ = function(id){ return document.getElementById(id); };
+var world = $('world'), stage = $('stage'), faceCanvas = $('faceCanvas'),
+    canvasWrap = $('canvasWrap'), regionLabel = $('regionLabel'), zoomLabel = $('zoomLabel'),
+    colorInput = $('color'), overlayChk = $('overlayChk'), overlayWrap = $('overlayWrap'),
+    bigPreview = $('bigPreview'), bigStage = $('bigStage'), bigWorld = $('bigWorld');
+
+/* ===== 工具函数 ===== */
+function hexToRgb(h){
+  h = String(h).replace('#','');
+  if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  return [parseInt(h.substr(0,2),16), parseInt(h.substr(2,2),16), parseInt(h.substr(4,2),16)];
+}
+function rgbToHex(r,g,b){
+  var s = function(v){ v = Math.max(0, Math.min(255, v|0)).toString(16); return v.length<2?'0'+v:v; };
+  return '#'+s(r)+s(g)+s(b);
+}
+function toast(msg){
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+}
+function isLegacy(){ return H === 32; }
+function isMirroredPart(p){ return isLegacy() && (p === 'lArm' || p === 'lLeg'); }
+function srcPartKey(p){
+  if(isLegacy() && p === 'lArm') return 'rArm';
+  if(isLegacy() && p === 'lLeg') return 'rLeg';
+  return p;
+}
+function faceRectPx(partKey, faceKey, over){
+  var p = PARTS[partKey];
+  var b = over ? p.over : p.base;
+  var off = FACE_OFF[faceKey](p);
+  return {
+    x:(b[0]+off[0])*k, y:(b[1]+off[1])*k,
+    w:off[2]*k, h:off[3]*k,
+    ux:b[0]+off[0], uy:b[1]+off[1]
+  };
+}
+
+/* ===== 默认皮肤 ===== */
+function drawDefault64(){
+  var c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  var g = c.getContext('2d');
+  var R = function(x,y,w,h,col){ g.fillStyle = col; g.fillRect(x,y,w,h); };
+  var SKIN='#c98b62', SKIN2='#b87a52', HAIR='#3a2a1c', SHIRT='#00a8a8', SHIRT2='#008f8f',
+      PANTS='#3b4a9e', PANTS2='#2f3b80', SHOE='#4a4a4a', EYE='#3f5fa8', MOUTH='#8a5240';
+
+  /* 头 */
+  R(8,0,8,8,HAIR);
+  R(16,0,8,8,SKIN2);
+  R(0,8,8,8,SKIN);  R(0,8,8,2,HAIR);
+  R(16,8,8,8,SKIN); R(16,8,8,2,HAIR);
+  R(8,8,8,8,SKIN);  R(8,8,8,2,HAIR);
+  R(24,8,8,8,SKIN); R(24,8,8,5,HAIR);
+  /* 五官 */
+  R(9,11,2,1,HAIR); R(13,11,2,1,HAIR);
+  R(9,12,1,1,'#ffffff'); R(10,12,1,1,EYE);
+  R(13,12,1,1,EYE);      R(14,12,1,1,'#ffffff');
+  R(11,13,2,1,SKIN2);
+  R(10,14,4,1,MOUTH);
+
+  /* 身体 */
+  R(16,20,4,12,SHIRT2);
+  R(20,20,8,12,SHIRT);
+  R(28,20,4,12,SHIRT2);
+  R(32,20,8,12,SHIRT);
+  R(20,16,8,4,SHIRT2);
+  R(28,16,8,4,SHIRT2);
+  R(20,31,8,1,PANTS2);
+  R(32,31,8,1,PANTS2);
+
+  /* 手臂 */
+  [[40,16],[32,48]].forEach(function(b){
+    var bx = b[0], by = b[1];
+    [[bx,by+4],[bx+4,by+4],[bx+8,by+4],[bx+12,by+4]].forEach(function(s,i){
+      R(s[0],s[1],4,12,SKIN);
+      R(s[0],s[1],4,4,(i===1||i===3)?SHIRT:SHIRT2);
+    });
+    R(bx+4,by,4,4,SHIRT2);
+    R(bx+8,by,4,4,SKIN2);
+  });
+
+  /* 腿 */
+  [[0,16],[16,48]].forEach(function(b){
+    var bx = b[0], by = b[1];
+    [[bx,by+4],[bx+4,by+4],[bx+8,by+4],[bx+12,by+4]].forEach(function(s,i){
+      R(s[0],s[1],4,12,(i===1||i===3)?PANTS:PANTS2);
+      R(s[0],s[1]+10,4,2,SHOE);
+    });
+    R(bx+4,by,4,4,PANTS2);
+    R(bx+8,by,4,4,SHOE);
+  });
+  return c;
+}
+
+/* ===== 尺寸转换 ===== */
+function toBase64Canvas(){
+  var c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  var g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  if(W === 64 && H === 32){
+    g.drawImage(skin, 0, 0);
+    mirrorLimbsInto(g, skin, 1);
+  } else {
+    g.drawImage(skin, 0, 0, W, H, 0, 0, 64, 64);
+  }
+  return c;
+}
+function mirrorLimbsInto(destCtx, srcCanvas, kk){
+  [['rArm','lArm'],['rLeg','lLeg']].forEach(function(pair){
+    FACES.forEach(function(f){
+      var sp = PARTS[pair[0]], dp = PARTS[pair[1]];
+      var so = FACE_OFF[f.k](sp), dobj = FACE_OFF[f.k](dp);
+      var sx = (sp.base[0]+so[0])*kk, sy = (sp.base[1]+so[1])*kk;
+      var dx = (dp.base[0]+dobj[0])*kk, dy = (dp.base[1]+dobj[1])*kk;
+      var fw = so[2]*kk, fh = so[3]*kk;
+      destCtx.save();
+      destCtx.translate(dx+fw, dy);
+      destCtx.scale(-1,1);
+      destCtx.drawImage(srcCanvas, sx, sy, fw, fh, 0, 0, fw, fh);
+      destCtx.restore();
+    });
+  });
+}
+function applyBaseTo(target, nw, nh){
+  var g = target.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  if(nh === 32){
+    g.drawImage(W === 64 && H === 32 ? skin : toBase64Canvas(), 0, 0, 64, 32, 0, 0, 64, 32);
+  } else {
+    g.drawImage(toBase64Canvas(), 0, 0, 64, 64, 0, 0, nw, nh);
+  }
+}
+
+/* ===== 3D 预览 ===== */
+function previewCanvas(){
+  if(!isLegacy()) return skin;
+  var c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  var g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(skin, 0, 0);
+  mirrorLimbsInto(g, skin, 1);
+  return c;
+}
+function faceTransform(kf, p, s){
+  var w = p.w, h = p.h, d = p.d;
+  if(kf === 'front')  return 'translateZ(' + (d/2*s) + 'px)';
+  if(kf === 'back')   return 'rotateY(180deg) translateZ(' + (d/2*s) + 'px)';
+  if(kf === 'right')  return 'rotateY(-90deg) translateZ(' + (w/2*s) + 'px)';
+  if(kf === 'left')   return 'rotateY(90deg) translateZ(' + (w/2*s) + 'px)';
+  if(kf === 'top')    return 'rotateX(90deg) translateZ(' + (h/2*s) + 'px)';
+  return 'rotateX(-90deg) translateZ(' + (h/2*s) + 'px)';
+}
+function buildPreview(){
+  fillWorld(world, stage);
+  if(!bigPreview.hidden) fillWorld(bigWorld, bigStage);
+  applyRotation();
+  flushTexture();
+}
+function fillWorld(worldEl, stageEl){
+  /* 兜底：个别旧 WebView 不认 0 尺寸的绝对定位容器，模型会挤到左上角 */
+  var wr = worldEl.getBoundingClientRect();
+  if(!wr.width || !wr.height){
+    worldEl.style.left = '0'; worldEl.style.right = '0';
+    worldEl.style.top = '0'; worldEl.style.bottom = '0';
+  }
+  var st = stageEl.getBoundingClientRect();
+  var big = (stageEl === bigStage);
+  var s = big ? Math.max(2.2, Math.min((st.width - 20) / 27, (st.height - 20) / 46))
+              : Math.max(2.2, Math.min((st.width - 12) / 20, (st.height - 12) / 36));
+  worldEl.innerHTML = '';
+  Object.keys(PARTS).forEach(function(key){
+    addPart(worldEl, key, false, s);
+    if(!isLegacy()) addPart(worldEl, key, true, s);
+  });
+}
+function addPart(worldEl, key, isOver, s){
+  var p = PARTS[key];
+  var wrap = document.createElement('div');
+  wrap.className = 'part';
+  var sc = isOver ? ' scale3d(1.09,1.05,1.09)' : '';
+  wrap.style.transform = 'translate3d(' + (p.cx*s) + 'px,' + (p.cy*s) + 'px,0)' + sc;
+  FACES.forEach(function(f){
+    var b = isOver ? p.over : p.base;
+    var off = FACE_OFF[f.k](p);
+    var el = document.createElement('div');
+    el.className = 'face';
+    var wpx = off[2]*s, hpx = off[3]*s;
+    el.style.width = wpx + 'px';
+    el.style.height = hpx + 'px';
+    el.style.marginLeft = (-wpx/2) + 'px';
+    el.style.marginTop = (-hpx/2) + 'px';
+    el.style.backgroundSize = (64*s) + 'px ' + (64*s) + 'px';
+    el.style.backgroundPosition = (-(b[0]+off[0])*s) + 'px ' + (-(b[1]+off[1])*s) + 'px';
+    el.style.transform = faceTransform(f.k, p, s);
+    wrap.appendChild(el);
+  });
+  worldEl.appendChild(wrap);
+}
+function applyRotation(){
+  var t = 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg)';
+  world.style.transform = t;
+  bigWorld.style.transform = t;
+}
+var lastTex = null;
+function updateTexture(){
+  var rc = previewCanvas();
+  var url = rc.toDataURL('image/png');
+  if(url === lastTex) return;
+  lastTex = url;
+  document.documentElement.style.setProperty('--tex', 'url("' + url + '")');
+}
+var texTimer = null, texLast = 0;
+function scheduleTexture(){
+  if(texTimer) return;
+  var wait = Math.max(0, 120 - (performance.now() - texLast));
+  texTimer = setTimeout(function(){
+    texTimer = null;
+    texLast = performance.now();
+    updateTexture();
+  }, wait);
+}
+function flushTexture(){
+  if(texTimer){ clearTimeout(texTimer); texTimer = null; }
+  texLast = performance.now();
+  updateTexture();
+}
+var VIEWS = {
+  front:[0,0], top:[-90,0], back:[0,180],
+  left:[0,-90], right:[0,90], bottom:[90,0]
+};
+var curView = '';
+function setView(name){
+  var v = VIEWS[name];
+  if(!v) return;
+  rotX = v[0]; rotY = v[1];
+  curView = name;
+  world.classList.add('anim');
+  bigWorld.classList.add('anim');
+  applyRotation();
+  setTimeout(function(){
+    world.classList.remove('anim');
+    bigWorld.classList.remove('anim');
+  }, 430);
+  var bars = $('viewBar').children, bb = $('bigBar').children, i;
+  for(i = 0; i < bars.length; i++) bars[i].classList.toggle('on', bars[i].dataset.view === name);
+  for(i = 0; i < bb.length; i++) bb[i].classList.toggle('on', bb[i].dataset.view === name);
+}
+
+/* ===== 编辑区渲染 ===== */
+function getChecker(g){
+  if(checkerPat) return checkerPat;
+  var c = document.createElement('canvas');
+  c.width = 18; c.height = 18;
+  var x = c.getContext('2d');
+  x.fillStyle = '#232a35'; x.fillRect(0, 0, 18, 18);
+  x.fillStyle = '#1b212a'; x.fillRect(0, 0, 9, 9); x.fillRect(9, 9, 9, 9);
+  checkerPat = g.createPattern(c, 'repeat');
+  return checkerPat;
+}
+function renderEditor(){
+  var partKey = state.part;
+  var mirrored = isMirroredPart(partKey);
+  var srcK = srcPartKey(partKey);
+  var over = state.overlay && !isLegacy();
+  var r = faceRectPx(srcK, state.face, over);
+  curRect = r; curMirror = mirrored;
+
+  var wrapRect = canvasWrap.getBoundingClientRect();
+  var availW = Math.max(48, wrapRect.width - 14);
+  var availH = Math.max(48, wrapRect.height - 10);
+  cell = Math.floor(Math.min(availW / r.w, availH / r.h));
+  if(!isFinite(cell) || cell < 3) cell = 3;
+  if(cell > 60) cell = 60;
+
+  var cssW = r.w * cell, cssH = r.h * cell;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if(cssW !== cacheW || cssH !== cacheH || dpr !== cacheDpr){
+    cacheW = cssW; cacheH = cssH; cacheDpr = dpr;
+    faceCanvas.style.width = cssW + 'px';
+    faceCanvas.style.height = cssH + 'px';
+    faceCanvas.width = Math.round(cssW * dpr);
+    faceCanvas.height = Math.round(cssH * dpr);
+  }
+
+  var g = faceCanvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = getChecker(g);
+  g.fillRect(0, 0, cssW, cssH);
+
+  g.imageSmoothingEnabled = false;
+  g.save();
+  if(mirrored){ g.translate(cssW, 0); g.scale(-1, 1); }
+  g.drawImage(skin, r.x, r.y, r.w, r.h, 0, 0, cssW, cssH);
+  g.restore();
+
+  if(cell >= 7){
+    g.strokeStyle = 'rgba(255,255,255,.13)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for(var i = 1; i < r.w; i++){
+      var px = Math.round(i*cell) + .5;
+      g.moveTo(px, 0); g.lineTo(px, cssH);
+    }
+    for(var j = 1; j < r.h; j++){
+      var py = Math.round(j*cell) + .5;
+      g.moveTo(0, py); g.lineTo(cssW, py);
+    }
+    g.stroke();
+  }
+
+  var fname = '前';
+  FACES.forEach(function(f){ if(f.k === state.face) fname = f.n; });
+  regionLabel.textContent = PARTS[partKey].name + ' · ' + fname + (over ? ' · 第二层' : '');
+  zoomLabel.textContent = r.w + '×' + r.h + ' 像素';
+}
+
+/* ===== 绘制操作 ===== */
+function snapshot(){
+  try{
+    undoStack.push(sctx.getImageData(0, 0, W, H));
+    if(undoStack.length > 50) undoStack.shift();
+  }catch(e){}
+  redoStack.length = 0;
+  updateHistBtns();
+}
+function updateHistBtns(){
+  $('btnUndo').disabled = undoStack.length === 0;
+  $('btnRedo').disabled = redoStack.length === 0;
+}
+function afterEdit(){
+  renderEditor();
+  flushTexture();
+  save();
+}
+var viewRect = null;
+function eventPixel(e){
+  var rect = viewRect || faceCanvas.getBoundingClientRect();
+  var cw = rect.width / curRect.w;
+  var ch = rect.height / curRect.h;
+  return {
+    x: Math.floor((e.clientX - rect.left) / cw),
+    y: Math.floor((e.clientY - rect.top) / ch)
+  };
+}
+function paintPixel(x, y){
+  if(!curRect) return;
+  if(x < 0 || y < 0 || x >= curRect.w || y >= curRect.h) return;
+  var mx = curMirror ? curRect.w - 1 - x : x;
+  if(state.tool === 'eraser'){
+    sctx.clearRect(curRect.x + mx, curRect.y + y, 1, 1);
+  } else {
+    sctx.fillStyle = state.color;
+    sctx.fillRect(curRect.x + mx, curRect.y + y, 1, 1);
+  }
+}
+function pickColor(x, y){
+  if(!curRect) return;
+  var mx = curMirror ? curRect.w - 1 - x : x;
+  try{
+    var d = sctx.getImageData(curRect.x + mx, curRect.y + y, 1, 1).data;
+    if(d[3] > 0) setColor(rgbToHex(d[0], d[1], d[2]));
+    else setColor('#000000');
+  }catch(e){}
+}
+function floodFill(x, y){
+  var r = curRect;
+  if(!r) return;
+  var mx = curMirror ? r.w - 1 - x : x;
+  if(mx < 0 || y < 0 || mx >= r.w || y >= r.h) return;
+  var img;
+  try{ img = sctx.getImageData(r.x, r.y, r.w, r.h); }catch(e){ return; }
+  var d = img.data;
+  var si = (y * r.w + mx) * 4;
+  var t = [d[si], d[si+1], d[si+2], d[si+3]];
+  var col = hexToRgb(state.color);
+  if(t[0] === col[0] && t[1] === col[1] && t[2] === col[2] && t[3] === 255) return;
+
+  var stack = [[mx, y]];
+  var seen = new Uint8Array(r.w * r.h);
+  while(stack.length){
+    var cur = stack.pop();
+    var px = cur[0], py = cur[1];
+    if(px < 0 || py < 0 || px >= r.w || py >= r.h) continue;
+    var p = py * r.w + px;
+    if(seen[p]) continue;
+    seen[p] = 1;
+    var i = p * 4;
+    if(d[i] !== t[0] || d[i+1] !== t[1] || d[i+2] !== t[2] || d[i+3] !== t[3]) continue;
+    d[i] = col[0]; d[i+1] = col[1]; d[i+2] = col[2]; d[i+3] = 255;
+    stack.push([px+1, py], [px-1, py], [px, py+1], [px, py-1]);
+  }
+  sctx.putImageData(img, r.x, r.y);
+}
+
+/* 沿两点之间补点，避免快速移动断笔 */
+function paintLine(a, b){
+  var x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y;
+  var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  var err = dx - dy, guard = 0;
+  while(guard++ < 4096){
+    paintPixel(x0, y0);
+    if(x0 === x1 && y0 === y1) break;
+    var e2 = 2 * err;
+    if(e2 > -dy){ err -= dy; x0 += sx; }
+    if(e2 < dx){ err += dx; y0 += sy; }
+  }
+}
+
+var painting = false, lastPt = null, paintRaf = null;
+function scheduleRender(){
+  if(paintRaf) return;
+  paintRaf = requestAnimationFrame(function(){
+    paintRaf = null;
+    renderEditor();
+  });
+}
+function onDown(e){
+  if(e.pointerType === 'mouse' && e.button !== 0) return;
+  e.preventDefault();
+  viewRect = faceCanvas.getBoundingClientRect();
+  var p = eventPixel(e);
+  if(state.tool === 'picker'){ pickColor(p.x, p.y); return; }
+  snapshot();
+  if(state.tool === 'fill'){
+    floodFill(p.x, p.y);
+    afterEdit();
+    return;
+  }
+  painting = true;
+  lastPt = p;
+  try{ faceCanvas.setPointerCapture(e.pointerId); }catch(err){}
+  paintPixel(p.x, p.y);
+  scheduleRender();
+}
+function onMove(e){
+  if(!painting) return;
+  e.preventDefault();
+  var list = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+  for(var i = 0; i < list.length; i++){
+    var p = eventPixel(list[i]);
+    if(lastPt) paintLine(lastPt, p);
+    else paintPixel(p.x, p.y);
+    lastPt = p;
+  }
+  scheduleRender();
+  scheduleTexture();
+}
+function onUp(e){
+  if(!painting) return;
+  painting = false;
+  lastPt = null;
+  try{ faceCanvas.releasePointerCapture(e.pointerId); }catch(err){}
+  afterEdit();
+}
+
+faceCanvas.addEventListener('pointerdown', onDown);
+faceCanvas.addEventListener('pointermove', onMove);
+faceCanvas.addEventListener('pointerup', onUp);
+faceCanvas.addEventListener('pointercancel', onUp);
+faceCanvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+/* ===== 颜色 ===== */
+function setColor(hex){
+  state.color = hex;
+  colorInput.value = hex;
+  var sws = $('palette').children;
+  for(var i = 0; i < sws.length; i++){
+    sws[i].classList.toggle('on', sws[i].dataset.c.toLowerCase() === hex.toLowerCase());
+  }
+}
+colorInput.addEventListener('input', function(){ setColor(colorInput.value); save(); });
+
+/* ===== UI 构建 ===== */
+var VIEW_KEYS = [['front','前'],['top','上'],['back','后'],['left','左'],['right','右'],['bottom','下']];
+function buildViewBars(){
+  ['viewBar','bigBar'].forEach(function(id){
+    var bar = $(id);
+    bar.innerHTML = '';
+    VIEW_KEYS.forEach(function(item){
+      var b = document.createElement('button');
+      b.dataset.view = item[0];
+      b.textContent = item[1];
+      b.addEventListener('click', function(){ setView(item[0]); });
+      bar.appendChild(b);
+    });
+    if(bar.children[0]) bar.children[0].classList.add('on');
+  });
+}
+
+function buildUI(){
+  var pc = $('partChips');
+  Object.keys(PARTS).forEach(function(key){
+    var b = document.createElement('button');
+    b.textContent = PARTS[key].name;
+    b.dataset.part = key;
+    if(key === state.part) b.classList.add('on');
+    b.addEventListener('click', function(){
+      state.part = key;
+      Array.prototype.forEach.call(pc.children, function(c){ c.classList.toggle('on', c.dataset.part === key); });
+      renderEditor();
+    });
+    pc.appendChild(b);
+  });
+
+  var fc = $('faceChips');
+  FACES.forEach(function(f){
+    var b = document.createElement('button');
+    b.textContent = f.n;
+    b.dataset.face = f.k;
+    if(f.k === state.face) b.classList.add('on');
+    b.addEventListener('click', function(){
+      state.face = f.k;
+      Array.prototype.forEach.call(fc.children, function(c){ c.classList.toggle('on', c.dataset.face === f.k); });
+      renderEditor();
+    });
+    fc.appendChild(b);
+  });
+
+  var pal = $('palette');
+  PALETTE.forEach(function(c){
+    var s = document.createElement('div');
+    s.className = 'sw';
+    s.style.background = c;
+    s.dataset.c = c;
+    s.addEventListener('click', function(){ setColor(c); });
+    pal.appendChild(s);
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.tool'), function(b){
+    b.addEventListener('click', function(){
+      state.tool = b.dataset.tool;
+      Array.prototype.forEach.call(document.querySelectorAll('.tool'), function(x){
+        x.classList.toggle('on', x === b);
+      });
+    });
+  });
+
+  $('modelSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if(!b) return;
+    state.slim = b.dataset.slim === '1';
+    Array.prototype.forEach.call($('modelSeg').children, function(c){ c.classList.toggle('on', c === b); });
+    save();
+  });
+
+  overlayChk.addEventListener('change', function(){
+    state.overlay = overlayChk.checked;
+    renderEditor();
+    save();
+  });
+
+  $('btnUndo').addEventListener('click', function(){
+    if(!undoStack.length) return;
+    redoStack.push(sctx.getImageData(0, 0, W, H));
+    sctx.putImageData(undoStack.pop(), 0, 0);
+    updateHistBtns();
+    afterEdit();
+  });
+  $('btnRedo').addEventListener('click', function(){
+    if(!redoStack.length) return;
+    undoStack.push(sctx.getImageData(0, 0, W, H));
+    sctx.putImageData(redoStack.pop(), 0, 0);
+    updateHistBtns();
+    afterEdit();
+  });
+
+  $('sizeSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if(!b) return;
+    var parts = b.dataset.size.split('x');
+    var nw = parseInt(parts[0], 10), nh = parseInt(parts[1], 10);
+    if(nw === W && nh === H) return;
+    changeSize(nw, nh);
+    Array.prototype.forEach.call($('sizeSeg').children, function(c){
+      c.classList.toggle('on', c.dataset.size === b.dataset.size);
+    });
+  });
+
+  $('btnNew').addEventListener('click', function(){
+    if(!confirm('新建将清空当前皮肤，确定吗？')) return;
+    var base = drawDefault64();
+    sctx.clearRect(0, 0, W, H);
+    sctx.imageSmoothingEnabled = false;
+    if(H === 32) sctx.drawImage(base, 0, 0, 64, 32, 0, 0, 64, 32);
+    else sctx.drawImage(base, 0, 0, 64, 64, 0, 0, W, H);
+    undoStack.length = 0; redoStack.length = 0;
+    updateHistBtns();
+    afterEdit();
+    toast('已新建皮肤');
+  });
+
+  $('btnExport').addEventListener('click', function(){
+    $('exportImg').src = skin.toDataURL('image/png');
+    $('packName').value = state.packName || '我的皮肤';
+    $('modal').hidden = false;
+  });
+  $('packName').addEventListener('input', function(){
+    state.packName = $('packName').value;
+    save();
+  });
+  $('packName').addEventListener('blur', function(){
+    if(!$('packName').value.trim()){
+      $('packName').value = '我的皮肤';
+      state.packName = '我的皮肤';
+      save();
+    }
+  });
+  $('modalClose').addEventListener('click', function(){ $('modal').hidden = true; });
+  $('modal').addEventListener('click', function(e){
+    if(e.target === $('modal')) $('modal').hidden = true;
+  });
+  $('btnPng').addEventListener('click', function(){
+    downloadBlob(dataURLtoBlob(skin.toDataURL('image/png')), 'skin.png');
+    toast('已保存 skin.png');
+  });
+  $('btnPack').addEventListener('click', function(){
+    try{
+      var blob = buildPack();
+      downloadBlob(blob, packTitle().replace(/[\\/:*?"<>|]/g, '_') + '.mcpack');
+      toast('皮肤包已生成，去游戏里导入吧');
+    }catch(err){
+      toast('生成失败：' + (err && err.message ? err.message : '未知错误'));
+    }
+  });
+
+  $('btnResPack').addEventListener('click', function(){
+    try{
+      downloadBlob(buildResourcePack(), packTitle().replace(/[\\/:*?"<>|]/g, '_') + '-材质包.mcpack');
+      toast('基岩材质包已生成');
+    }catch(err){
+      toast('生成失败：' + (err && err.message ? err.message : '未知错误'));
+    }
+  });
+  $('btnJavaPack').addEventListener('click', function(){
+    try{
+      downloadBlob(buildJavaPack(), packTitle().replace(/[\\/:*?"<>|]/g, '_') + '-Java资源包.zip');
+      toast('Java 资源包已生成');
+    }catch(err){
+      toast('生成失败：' + (err && err.message ? err.message : '未知错误'));
+    }
+  });
+  $('btnImport').addEventListener('click', function(){ $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    if(!file) return;
+    var img = new Image();
+    img.onload = function(){
+      var nw = img.width, nh = img.height;
+      if(!(nw === 64 && nh === 32) && !(nw === 64 && nh === 64) && !(nw === 128 && nh === 128)){
+        toast('请选择 64×64 / 128×128 / 64×32 的皮肤图');
+        return;
+      }
+      setSize(nw, nh);
+      sctx.clearRect(0, 0, W, H);
+      sctx.imageSmoothingEnabled = false;
+      sctx.drawImage(img, 0, 0, nw, nh);
+      undoStack.length = 0; redoStack.length = 0;
+      updateHistBtns();
+      syncSizeUI();
+      buildPreview();
+      afterEdit();
+      toast('已导入皮肤');
+    };
+    img.onerror = function(){ toast('图片读取失败'); };
+    img.src = URL.createObjectURL(file);
+    e.target.value = '';
+  });
+}
+
+function syncSizeUI(){
+  var key = W + 'x' + H;
+  Array.prototype.forEach.call($('sizeSeg').children, function(c){
+    c.classList.toggle('on', c.dataset.size === key);
+  });
+  var dis = isLegacy();
+  overlayWrap.classList.toggle('dis', dis);
+  if(dis && state.overlay){
+    state.overlay = false;
+    overlayChk.checked = false;
+  }
+}
+
+function setSize(nw, nh){
+  var base = (W === nw && H === nh) ? null : toBase64Canvas();
+  W = nw; H = nh; k = nw / 64;
+  skin.width = nw; skin.height = nh;
+  sctx = skin.getContext('2d');
+  sctx.imageSmoothingEnabled = false;
+  if(base){
+    if(nh === 32) sctx.drawImage(base, 0, 0, 64, 32, 0, 0, 64, 32);
+    else sctx.drawImage(base, 0, 0, 64, 64, 0, 0, nw, nh);
+  } else {
+    var def = drawDefault64();
+    if(nh === 32) sctx.drawImage(def, 0, 0, 64, 32, 0, 0, 64, 32);
+    else sctx.drawImage(def, 0, 0, 64, 64, 0, 0, nw, nh);
+  }
+  lastTex = null;
+}
+function changeSize(nw, nh){
+  setSize(nw, nh);
+  undoStack.length = 0; redoStack.length = 0;
+  updateHistBtns();
+  syncSizeUI();
+  buildPreview();
+  renderEditor();
+  save();
+  toast('已切换为 ' + W + '×' + H);
+}
+
+/* ===== 本地保存 ===== */
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try{
+      localStorage.setItem(KEY, JSON.stringify({
+        w: W, h: H,
+        data: skin.toDataURL('image/png'),
+        part: state.part, face: state.face,
+        color: state.color, overlay: state.overlay, slim: state.slim, packName: state.packName
+      }));
+    }catch(err){ /* 忽略存储异常 */ }
+  }, 350);
+}
+function load(){
+  var raw = null;
+  try{ raw = localStorage.getItem(KEY); }catch(e){}
+  if(!raw){
+    var def = drawDefault64();
+    sctx.imageSmoothingEnabled = false;
+    sctx.drawImage(def, 0, 0);
+    return false;
+  }
+  try{
+    var o = JSON.parse(raw);
+    W = o.w || 64; H = o.h || 64; k = W / 64;
+    skin.width = W; skin.height = H;
+    sctx = skin.getContext('2d');
+    sctx.imageSmoothingEnabled = false;
+    if(o.part && PARTS[o.part]) state.part = o.part;
+    if(o.face) state.face = o.face;
+    if(o.color) setColor(o.color);
+    state.overlay = !!o.overlay;
+    overlayChk.checked = state.overlay;
+    state.slim = !!o.slim;
+    if(o.packName) state.packName = o.packName;
+    (function(){
+      var kids = $('modelSeg').children;
+      for(var i = 0; i < kids.length; i++){
+        kids[i].classList.toggle('on', (kids[i].dataset.slim === '1') === state.slim);
+      }
+    })();
+    if(o.data){
+      var img = new Image();
+      img.onload = function(){
+        sctx.clearRect(0, 0, W, H);
+        sctx.imageSmoothingEnabled = false;
+        sctx.drawImage(img, 0, 0, W, H);
+        buildPreview();
+        renderEditor();
+      };
+      img.src = o.data;
+    }
+    return true;
+  }catch(err){
+    return false;
+  }
+}
+
+/* ===== 预览拖动 / 视角 ===== */
+function clearViewBtns(){
+  ['viewBar','bigBar'].forEach(function(id){
+    var kids = $(id).children;
+    for(var i = 0; i < kids.length; i++) kids[i].classList.remove('on');
+  });
+}
+function attachDrag(el){
+  el.addEventListener('pointerdown', function(e){
+    if(e.target && e.target.closest && e.target.closest('button')) return;
+    dragging = true;
+    lastPX = e.clientX; lastPY = e.clientY;
+    el.style.cursor = 'grabbing';
+    world.classList.remove('anim');
+    bigWorld.classList.remove('anim');
+    clearViewBtns();
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  el.addEventListener('pointermove', function(e){
+    if(!dragging) return;
+    rotY += (e.clientX - lastPX) * 0.65;
+    rotX -= (e.clientY - lastPY) * 0.65;
+    rotX = Math.max(-89, Math.min(89, rotX));
+    lastPX = e.clientX; lastPY = e.clientY;
+    applyRotation();
+  });
+  var end = function(e){
+    if(!dragging) return;
+    dragging = false;
+    el.style.cursor = 'grab';
+    try{ el.releasePointerCapture(e.pointerId); }catch(err){}
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+attachDrag(stage);
+attachDrag(bigStage);
+
+function openBig(){
+  bigPreview.hidden = false;
+  requestAnimationFrame(function(){
+    fillWorld(bigWorld, bigStage);
+    applyRotation();
+    flushTexture();
+  });
+}
+function closeBig(){
+  bigPreview.hidden = true;
+  bigWorld.innerHTML = '';
+}
+$('btnExpand').addEventListener('click', openBig);
+$('btnBigClose').addEventListener('click', closeBig);
+bigPreview.addEventListener('click', function(e){
+  if(e.target === bigPreview) closeBig();
+});
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape' && !bigPreview.hidden) closeBig();
+});
+
+/* ===== 材质包（.mcpack = zip）生成 ===== */
+function dataURLtoBlob(url){
+  var parts = url.split(',');
+  var bin = atob(parts[1]);
+  var u8 = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], {type: 'image/png'});
+}
+function dataURLtoU8(url){
+  var bin = atob(url.split(',')[1]);
+  var u8 = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+function downloadBlob(blob, name){
+  /* 安卓 App 内：走原生保存接口，直接写进 Download 目录 */
+  if(window.AndroidSaver && window.AndroidSaver.save){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var b64 = String(fr.result).split(',')[1] || '';
+      try{ window.AndroidSaver.save(b64, name, blob.type || 'application/octet-stream'); }
+      catch(err){ toast('保存失败：' + err); }
+    };
+    fr.readAsDataURL(blob);
+    return;
+  }
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 6000);
+}
+var CRC_T = null;
+function crc32(u8){
+  if(!CRC_T){
+    CRC_T = new Uint32Array(256);
+    for(var n = 0; n < 256; n++){
+      var c = n;
+      for(var kk = 0; kk < 8; kk++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      CRC_T[n] = c >>> 0;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for(var i = 0; i < u8.length; i++) crc = CRC_T[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files){
+  var enc = new TextEncoder();
+  var chunks = [], central = [], offset = 0;
+  files.forEach(function(f){
+    var name = enc.encode(f.name);
+    var data = f.data;
+    var crc = crc32(data);
+    var lh = new Uint8Array(30 + name.length);
+    var dv = new DataView(lh.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(6, 0x0800, true);
+    dv.setUint16(8, 0, true);
+    dv.setUint16(10, 0, true);
+    dv.setUint16(12, 0x2100, true);
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, data.length, true);
+    dv.setUint32(22, data.length, true);
+    dv.setUint16(26, name.length, true);
+    dv.setUint16(28, 0, true);
+    lh.set(name, 30);
+    chunks.push(lh, data);
+    var cd = new Uint8Array(46 + name.length);
+    var cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0x2100, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cd.set(name, 46);
+    central.push(cd);
+    offset += lh.length + data.length;
+  });
+  var cdSize = 0;
+  central.forEach(function(c){ cdSize += c.length; });
+  var eocd = new Uint8Array(22);
+  var ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+  var all = chunks.concat(central);
+  all.push(eocd);
+  return new Blob(all, {type: 'application/octet-stream'});
+}
+function uuid4(){
+  var s = '0123456789abcdef', out = '';
+  for(var i = 0; i < 36; i++){
+    if(i === 8 || i === 13 || i === 18 || i === 23) out += '-';
+    else if(i === 14) out += '4';
+    else if(i === 19) out += s[(Math.random() * 4 | 0) + 8];
+    else out += s[Math.random() * 16 | 0];
+  }
+  return out;
+}
+function skinPngU8(){
+  /* 64×32 的旧皮肤先补成 64×64 标准布局；64/128 直接用原图 */
+  var src = (k === 1 && H === 32) ? toBase64Canvas() : skin;
+  return dataURLtoU8(src.toDataURL('image/png'));
+}
+function packTitle(){
+  var n = (state.packName || '').replace(/[\r\n]/g, ' ').trim();
+  return n || '我的皮肤';
+}
+function buildPack(){
+  var png = skinPngU8();
+  var title = packTitle();
+  var slim = state.slim ? 'geometry.humanoid.customSlim' : 'geometry.humanoid.custom';
+  var manifest = {
+    format_version: 2,
+    header: {
+      description: title,
+      name: title,
+      uuid: uuid4(),
+      version: [1, 0, 0],
+      min_engine_version: [1, 16, 0]
+    },
+    modules: [
+      { type: 'skin_pack', uuid: uuid4(), version: [1, 0, 0] }
+    ]
+  };
+  var skins = {
+    skins: [
+      {
+        localization_name: title,
+        geometry: slim,
+        texture: 'skin.png',
+        type: 'free'
+      }
+    ]
+  };
+  var enc = new TextEncoder();
+  return zipStore([
+    { name: 'manifest.json', data: enc.encode('\ufeff' + JSON.stringify(manifest, null, 2)) },
+    { name: 'skins.json', data: enc.encode('\ufeff' + JSON.stringify(skins, null, 2)) },
+    { name: 'skin.png', data: png }
+  ]);
+}
+
+function buildResourcePack(){
+  var png = skinPngU8();
+  var title = packTitle();
+  var manifest = {
+    format_version: 2,
+    header: {
+      description: title,
+      name: title,
+      uuid: uuid4(),
+      version: [1, 0, 0],
+      min_engine_version: [1, 16, 0]
+    },
+    modules: [
+      { type: 'resources', uuid: uuid4(), version: [1, 0, 0] }
+    ]
+  };
+  var enc = new TextEncoder();
+  return zipStore([
+    { name: 'manifest.json', data: enc.encode('\ufeff' + JSON.stringify(manifest, null, 2)) },
+    { name: 'pack_icon.png', data: png },
+    { name: 'textures/entity/steve.png', data: png },
+    { name: 'textures/entity/alex.png', data: png }
+  ]);
+}
+function buildJavaPack(){
+  var png = skinPngU8();
+  var title = packTitle();
+  var enc = new TextEncoder();
+  var mcmeta = { pack: { pack_format: 15, description: title } };
+  return zipStore([
+    { name: 'pack.mcmeta', data: enc.encode(JSON.stringify(mcmeta, null, 2)) },
+    { name: 'assets/minecraft/textures/entity/steve.png', data: png },
+    { name: 'assets/minecraft/textures/entity/alex.png', data: png }
+  ]);
+}
+
+/* ===== 初始化 ===== */
+function init(){
+  buildViewBars();
+  buildUI();
+  var hasSaved = load();
+  syncSizeUI();
+  if(!state.overlay) overlayChk.checked = false;
+
+  // 选中态与已保存状态对齐
+  var partBtns = $('partChips').children;
+  for(var i = 0; i < partBtns.length; i++){
+    partBtns[i].classList.toggle('on', partBtns[i].dataset.part === state.part);
+  }
+  var faceBtns = $('faceChips').children;
+  for(var j = 0; j < faceBtns.length; j++){
+    faceBtns[j].classList.toggle('on', faceBtns[j].dataset.face === state.face);
+  }
+  setColor(state.color);
+  updateHistBtns();
+
+  requestAnimationFrame(function(){
+    buildPreview();
+    renderEditor();
+    if(!hasSaved) save();
+  });
+
+  var rt = null;
+  var ro = new ResizeObserver(function(){
+    clearTimeout(rt);
+    rt = setTimeout(function(){
+      buildPreview();
+      renderEditor();
+    }, 60);
+  });
+  ro.observe(canvasWrap);
+  window.addEventListener('resize', function(){
+    clearTimeout(rt);
+    rt = setTimeout(function(){
+      buildPreview();
+      renderEditor();
+    }, 80);
+  });
+}
+
+init();
+})();
+</script>
+</body>
+</html>
